@@ -17,6 +17,8 @@ export function Analytics() {
     }
   }, [favoritesLoaded, initFavorites]);
 
+  const getFavoriteCount = useFavoriteStore((state) => state.getFavoriteCount);
+
   const ranked = useMemo(
     () =>
       artworks
@@ -33,14 +35,19 @@ export function Analytics() {
       artworks
         .map((artwork) => ({
           artwork,
-          favorites: favorites.filter((fav) => fav.artworkId === artwork.id).length,
+          favorites: getFavoriteCount(artwork.id),
         }))
         .sort((a, b) => b.favorites - a.favorites),
-    [artworks, favorites],
+    [artworks, getFavoriteCount],
   );
 
   const activeVisitors = visitors.filter((visitor) => visitor.onlineStatus === VisitorStatus.InGallery).length;
-  const totalFavorites = favorites.length;
+
+  const totalFavorites = useMemo(() => {
+    const counted = new Set<string>();
+    favorites.forEach((f) => counted.add(`${f.visitorId}::${f.artworkId}`));
+    return counted.size;
+  }, [favorites]);
 
   return (
     <div>
