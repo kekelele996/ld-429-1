@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { ArtworkInfoCard } from '../components/common/ArtworkInfoCard';
 import { GuideTooltip } from '../components/common/GuideTooltip';
@@ -12,6 +12,7 @@ import { useVisitorTracking } from '../hooks/useVisitorTracking';
 export function ArtworkDetail() {
   const { id } = useParams();
   const [scale, setScale] = useState(1);
+  const [isToggling, setIsToggling] = useState(false);
   const artworks = useArtworkStore((state) => state.artworks);
   const annotations = useGuideStore((state) => state.annotations);
   const artwork = useMemo(() => artworks.find((item) => item.id === id), [artworks, id]);
@@ -29,12 +30,23 @@ export function ArtworkDetail() {
     }
   }, [loaded, initFavorites]);
 
+  const handleToggleFavorite = useCallback(async () => {
+    if (!artwork || isToggling || !loaded) return;
+    setIsToggling(true);
+    try {
+      await toggleFavorite(artwork.id, currentVisitorId);
+    } finally {
+      setIsToggling(false);
+    }
+  }, [artwork, isToggling, loaded, toggleFavorite, currentVisitorId]);
+
   if (!artwork) {
     return <EmptyState title="未找到作品" description="当前作品可能已经移出展览，返回展览列表继续浏览。" />;
   }
 
-  const favorited = isFavorited(artwork.id, currentVisitorId);
-  const favoriteCount = getFavoriteCount(artwork.id);
+  const favorited = loaded ? isFavorited(artwork.id, currentVisitorId) : false;
+  const favoriteCount = loaded ? getFavoriteCount(artwork.id) : 0;
+  const buttonDisabled = !loaded || isToggling;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
@@ -48,17 +60,20 @@ export function ArtworkDetail() {
             </label>
             <button
               className={`focus-ring flex items-center gap-2 border px-4 py-2 transition-colors ${
-                favorited
-                  ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-white hover:bg-[var(--color-accent)]/90'
-                  : 'border-[var(--color-line)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)]'
+                buttonDisabled
+                  ? 'cursor-not-allowed opacity-50'
+                  : favorited
+                    ? 'border-[var(--color-accent)] bg-[var(--color-accent)] text-white hover:bg-[var(--color-accent)]/90'
+                    : 'border-[var(--color-line)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)]'
               }`}
-              onClick={() => toggleFavorite(artwork.id, currentVisitorId)}
+              onClick={handleToggleFavorite}
+              disabled={buttonDisabled}
             >
               <svg className="h-5 w-5" viewBox="0 0 24 24" fill={favorited ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
               </svg>
-              {favorited ? '已收藏' : '收藏'}
-              <span className="ml-1 text-xs opacity-80">({favoriteCount})</span>
+              {!loaded ? '加载中...' : favorited ? '已收藏' : '收藏'}
+              {loaded && <span className="ml-1 text-xs opacity-80">({favoriteCount})</span>}
             </button>
           </div>
         </div>
